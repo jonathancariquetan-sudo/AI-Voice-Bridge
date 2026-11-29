@@ -39,3 +39,15 @@ test('error and timeout recover microphone controls',async()=>{
  [...h.timers.values()][0]();await p;
  assert.equal(h.elements.get('start').disabled,false);assert.equal(h.timers.size,0);
 });
+
+test('ending session while permission is pending stops late microphone stream',async()=>{
+ const h=setup();
+ h.run('document.getElementById("accessCode").value="test"; globalThis.window={MediaRecorder:true}; globalThis.trackStopped=false; navigator.mediaDevices={getUserMedia:()=>new Promise(resolve=>{globalThis.grantMic=resolve;})};');
+ const pending=h.run('startRecording()');
+ assert.equal(h.elements.get('stop').disabled,false);
+ h.run('endSession(); grantMic({getTracks:()=>[{stop(){globalThis.trackStopped=true;}}]});');
+ await pending;
+ assert.equal(h.run('trackStopped'),true);
+ assert.equal(h.run('mediaStream'),null);
+ assert.equal(h.elements.get('start').disabled,false);
+});
