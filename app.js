@@ -13,6 +13,7 @@ let isProcessing = false;
 let activeAudio = null;
 let cancelPlayback = null;
 let requestingMic = false;
+let microphoneRequestGeneration = 0;
 
 function setStatus(message, micOn = false) {
   $("status").textContent = "● " + message;
@@ -26,7 +27,7 @@ function setHint(message) {
 function setRecordingUi(recording) {
   $("start").disabled = recording || isProcessing || !!activeAudio || requestingMic;
   $("test").disabled = !recording || isProcessing;
-  $("stop").disabled = !mediaStream && !recording && !activeAudio;
+  $("stop").disabled = !mediaStream && !recording && !activeAudio && !requestingMic;
   $("play").disabled = !lastAudioUrl || recording || !!mediaStream || requestingMic || isProcessing || !!activeAudio;
   $("start").innerHTML = recording
     ? "<span>🎙</span><strong>RECORDING</strong>"
@@ -68,14 +69,22 @@ async function startRecording() {
   }
 
   try {
+    const generation = ++microphoneRequestGeneration;
     requestingMic = true;
     setRecordingUi(false);
     setStatus("Requesting microphone");
     setHint("Allow microphone access if Chrome asks.");
-    mediaStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
 
+    if (generation !== microphoneRequestGeneration) {
+      stream.getTracks().forEach(track => track.stop());
+      requestingMic = false;
+      setRecordingUi(false);
+      return;
+    }
+    mediaStream = stream;
     requestingMic = false;
     recordingMimeType = getPreferredMimeType() || "audio/webm";
     mediaRecorder = new MediaRecorder(mediaStream, recordingMimeType ? { mimeType: recordingMimeType } : undefined);
@@ -116,6 +125,7 @@ function finishRecording() {
 }
 
 function endSession() {
+  ++microphoneRequestGeneration;
   if (cancelPlayback) cancelPlayback();
   if (mediaRecorder?.state === "recording") {
     mediaRecorder.removeEventListener("stop", handleRecordingStopped);
