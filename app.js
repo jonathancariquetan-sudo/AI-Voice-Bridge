@@ -10,6 +10,9 @@ let recordingTimer = null;
 let recordingMimeType = "audio/webm";
 let lastAudioUrl = null;
 let isProcessing = false;
+let activeAudio = null;
+let cancelPlayback = null;
+let requestingMic = false;
 
 function setStatus(message, micOn = false) {
   $("status").textContent = "● " + message;
@@ -21,9 +24,10 @@ function setHint(message) {
 }
 
 function setRecordingUi(recording) {
-  $("start").disabled = recording || isProcessing;
+  $("start").disabled = recording || isProcessing || !!activeAudio || requestingMic;
   $("test").disabled = !recording || isProcessing;
-  $("stop").disabled = !mediaStream && !recording;
+  $("stop").disabled = !mediaStream && !recording && !activeAudio;
+  $("play").disabled = !lastAudioUrl || recording || !!mediaStream || requestingMic || isProcessing || !!activeAudio;
   $("start").innerHTML = recording
     ? "<span>🎙</span><strong>RECORDING</strong>"
     : "<span>🎙</span><strong>RECORD TURN</strong>";
@@ -50,7 +54,7 @@ function getPreferredMimeType() {
 }
 
 async function startRecording() {
-  if (mediaStream || isProcessing) return;
+  if (mediaStream || isProcessing || activeAudio || requestingMic) return;
 
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     setHint("This browser does not support microphone recording. Open the site in current Chrome over HTTPS.");
@@ -64,12 +68,15 @@ async function startRecording() {
   }
 
   try {
+    requestingMic = true;
+    setRecordingUi(false);
     setStatus("Requesting microphone");
     setHint("Allow microphone access if Chrome asks.");
     mediaStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
 
+    requestingMic = false;
     recordingMimeType = getPreferredMimeType() || "audio/webm";
     mediaRecorder = new MediaRecorder(mediaStream, recordingMimeType ? { mimeType: recordingMimeType } : undefined);
     recordedChunks = [];
@@ -89,6 +96,7 @@ async function startRecording() {
       }
     }, MAX_RECORDING_MS);
   } catch (error) {
+    requestingMic = false;
     releaseMicrophone();
     setStatus("Ready");
     if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
@@ -108,6 +116,7 @@ function finishRecording() {
 }
 
 function endSession() {
+  if (cancelPlayback) cancelPlayback();
   if (mediaRecorder?.state === "recording") {
     mediaRecorder.removeEventListener("stop", handleRecordingStopped);
     mediaRecorder.stop();
@@ -154,6 +163,7 @@ async function sendForTranslation(audioBlob, mimeType) {
   $("start").disabled = true;
   $("test").disabled = true;
   $("stop").disabled = true;
+  $("play").disabled = true;
   setStatus("Translating");
   setHint("Sending this short audio turn securely for speech recognition and translation…");
 
@@ -199,19 +209,41 @@ async function sendForTranslation(audioBlob, mimeType) {
     setHint(error.message || "Could not complete this translation.");
   } finally {
     isProcessing = false;
-    $("start").disabled = false;
-    $("test").disabled = true;
-    $("stop").disabled = true;
+    setRecordingUi(false);
   }
 }
 
 async function playTranslation() {
-  if (!lastAudioUrl) return;
+  if (!lastAudioUrl || activeAudio || mediaStream || requestingMic) return;
+  const audio = new Audio(lastAudioUrl);
+  activeAudio = audio;
+  setRecordingUi(false);
+  setStatus("Playing translation");
   try {
-    const audio = new Audio(lastAudioUrl);
-    await audio.play();
+    await new Promise((resolve, reject) => {
+      const finish = (error) => {
+        clearTimeout(timeout);
+        audio.removeEventListener("ended", ended);
+        audio.removeEventListener("error", failed);
+        cancelPlayback = null;
+        audio.pause();
+        error ? reject(error) : resolve();
+      };
+      const ended = () => finish();
+      const failed = () => finish(new Error("Audio playback failed"));
+      const timeout = setTimeout(() => failed(), 120000);
+      cancelPlayback = ended;
+      audio.addEventListener("ended", ended, { once: true });
+      audio.addEventListener("error", failed, { once: true });
+      Promise.resolve().then(() => { if (cancelPlayback === ended) return audio.play(); }).catch(finish);
+    });
+    setStatus("Ready");
   } catch {
+    setStatus("Ready");
     setHint("Translation is ready. Tap Play translation to start audio playback.");
+  } finally {
+    activeAudio = null;
+    setRecordingUi(false);
   }
 }
 
@@ -221,6 +253,8 @@ $("stop").addEventListener("click", endSession);
 $("play").addEventListener("click", playTranslation);
 
 $("clear").addEventListener("click", () => {
+  if (isProcessing || requestingMic || mediaStream) return;
+  if (cancelPlayback) cancelPlayback();
   $("original").textContent = "Waiting for speech…";
   $("translated").textContent = "Translation will appear here.";
   $("original").classList.add("muted");
