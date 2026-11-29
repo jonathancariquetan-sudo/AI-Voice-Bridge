@@ -68,8 +68,8 @@ async function startRecording() {
     return;
   }
 
+  const generation = ++microphoneRequestGeneration;
   try {
-    const generation = ++microphoneRequestGeneration;
     requestingMic = true;
     setRecordingUi(false);
     setStatus("Requesting microphone");
@@ -80,8 +80,6 @@ async function startRecording() {
 
     if (generation !== microphoneRequestGeneration) {
       stream.getTracks().forEach(track => track.stop());
-      requestingMic = false;
-      setRecordingUi(false);
       return;
     }
     mediaStream = stream;
@@ -105,6 +103,7 @@ async function startRecording() {
       }
     }, MAX_RECORDING_MS);
   } catch (error) {
+    if (generation !== microphoneRequestGeneration) return;
     requestingMic = false;
     releaseMicrophone();
     setStatus("Ready");
@@ -126,6 +125,7 @@ function finishRecording() {
 
 function endSession() {
   ++microphoneRequestGeneration;
+  requestingMic = false;
   if (cancelPlayback) cancelPlayback();
   if (mediaRecorder?.state === "recording") {
     mediaRecorder.removeEventListener("stop", handleRecordingStopped);
