@@ -221,11 +221,14 @@ async function playTranslation() {
   setStatus("Playing translation");
   try {
     await new Promise((resolve, reject) => {
+      let settled = false;
       const finish = (error) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timeout);
         audio.removeEventListener("ended", ended);
         audio.removeEventListener("error", failed);
-        cancelPlayback = null;
+        if (cancelPlayback === ended) cancelPlayback = null;
         audio.pause();
         error ? reject(error) : resolve();
       };
