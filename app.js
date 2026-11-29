@@ -83,7 +83,7 @@ async function startRecording() {
     }
     mediaStream = stream;
     requestingMic = false;
-    recordingMimeType = getPreferredMimeType() || "audio/webm";
+    recordingMimeType = getPreferredMimeType();
     mediaRecorder = new MediaRecorder(mediaStream, recordingMimeType ? { mimeType: recordingMimeType } : undefined);
     const recorder = mediaRecorder;
     const chunks = [];
@@ -157,7 +157,7 @@ async function handleRecordingStopped(recorder, chunks, fallbackMimeType) {
     clearTimeout(recordingTimer);
     recordingTimer = null;
   }
-  const mimeType = recorder.mimeType || fallbackMimeType;
+  const mimeType = recorder.mimeType || chunks.find(chunk => chunk.type)?.type || fallbackMimeType || "audio/webm";
   const audioBlob = new Blob(chunks, { type: mimeType });
   releaseMicrophone();
 
