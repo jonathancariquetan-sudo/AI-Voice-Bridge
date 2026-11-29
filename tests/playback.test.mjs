@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+function setup(){
+ const audios=[], timers=new Map(), elements=new Map();
+ class Audio extends EventTarget {
+  constructor(){super();audios.push(this);}
+  play(){return new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject;});}
+  pause(){this.paused=true;}
+ }
+ const document={getElementById(id){if(!elements.has(id))elements.set(id,{addEventListener(){},classList:{toggle(){},add(){},remove(){}}});return elements.get(id);}};
+ const ctx=vm.createContext({Audio,document,navigator:{},setTimeout(fn){const key=Symbol();timers.set(key,fn);return key;},clearTimeout(key){timers.delete(key);}});
+ vm.runInContext(source+'\nlastAudioUrl="blob:test";',ctx);
+ return {audios,timers,elements,run:code=>vm.runInContext(code,ctx)};
+}
+test('playback start does not unlock microphone; ended does',async()=>{
+ const h=setup(), p=h.run('playTranslation()');await Promise.resolve();
+ h.audios[0].resolve();await Promise.resolve();
+ assert.equal(h.elements.get('start').disabled,true);
+ h.audios[0].dispatchEvent(new Event('ended'));await p;
+ assert.equal(h.elements.get('start').disabled,false);assert.equal(h.timers.size,0);
+});
+test('cancel then stale rejection does not cancel next playback',async()=>{
+ const h=setup(), p=h.run('playTranslation()');await Promise.resolve();
+ h.run('cancelPlayback()');await p;
+ const next=h.run('playTranslation()');await Promise.resolve();
+ h.audios[0].reject(new Error('late'));await Promise.resolve();await Promise.resolve();
+ assert.equal(h.run('typeof cancelPlayback'),'function');
+ assert.equal(h.elements.get('start').disabled,true);
+ h.run('cancelPlayback()');await next;assert.equal(h.elements.get('start').disabled,false);
+});
+test('error and timeout recover microphone controls',async()=>{
+ const h=setup();let p=h.run('playTranslation()');await Promise.resolve();
+ h.audios[0].dispatchEvent(new Event('error'));await p;
+ assert.equal(h.elements.get('start').disabled,false);
+ p=h.run('playTranslation()');await Promise.resolve();
+ [...h.timers.values()][0]();await p;
+ assert.equal(h.elements.get('start').disabled,false);assert.equal(h.timers.size,0);
+});
