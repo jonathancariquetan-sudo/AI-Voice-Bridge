@@ -1,3 +1,4 @@
+import { translateAudio } from "../lib/gemini-translation.mjs";
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const ALLOWED_LANGUAGES = new Set(["ar-SA", "ar", "en-US", "fil-PH", "hi-IN", "ur-PK", "zh-CN", "fr-FR"]);
 const LANGUAGE_CODES = {
@@ -49,6 +50,7 @@ export default async (request) => {
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
+  const useGemini = process.env.TRANSLATION_PROVIDER === "gemini";
   const appCode = process.env.APP_ACCESS_CODE;
   if (!apiKey || !appCode) {
     return json(503, { error: "Backend setup is incomplete. Configure OPENAI_API_KEY and APP_ACCESS_CODE in Netlify." });
@@ -56,6 +58,10 @@ export default async (request) => {
 
   if (request.headers.get("x-app-access-code") !== appCode) {
     return json(401, { error: "App access code is missing or incorrect." });
+  }
+
+  if (useGemini && (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL)) {
+    return json(503, { error: "Gemini backend configuration is incomplete." });
   }
 
   let body;
@@ -81,6 +87,16 @@ export default async (request) => {
   const extension = safeMime.includes("mp4") ? "mp4" : safeMime.includes("ogg") ? "ogg" : safeMime.includes("mpeg") ? "mp3" : safeMime.includes("wav") ? "wav" : "webm";
 
   try {
+    let originalText, translatedText;
+    if (useGemini) {
+      try {
+        ({ originalText, translatedText } = await translateAudio({apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL, audioBase64: audioBytes.toString("base64"), mimeType: safeMime, sourceLanguage, targetLanguage}));
+      } catch {
+        return json(502, { error: "Gemini translation failed. Try again." });
+      }
+      if (!originalText) return json(422, { error: "No speech was detected." });
+      if (!translatedText) return json(502, { error: "The translation service returned no translated text." });
+    } else {
     const audioForm = new FormData();
     audioForm.append("file", new Blob([audioBytes], { type: safeMime }), `voice-turn.${extension}`);
     audioForm.append("model", process.env.OPENAI_TRANSCRIPTION_MODEL || "gpt-4o-mini-transcribe");
@@ -99,7 +115,7 @@ export default async (request) => {
     }
 
     const transcription = await transcriptionResponse.json();
-    const originalText = (transcription.text || "").trim();
+    originalText = (transcription.text || "").trim();
     if (!originalText) return json(422, { error: "No speech was detected. Try speaking closer to the phone microphone." });
 
     const translationResponse = await fetch("https://api.openai.com/v1/responses", {
@@ -130,8 +146,10 @@ export default async (request) => {
     }
 
     const translationData = await translationResponse.json();
-    const translatedText = extractResponseText(translationData);
+    translatedText = extractResponseText(translationData);
     if (!translatedText) return json(502, { error: "The translation service returned no translated text." });
+
+    }
 
     const speechResponse = await fetch("https://api.openai.com/v1/audio/speech", {
       method: "POST",
