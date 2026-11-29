@@ -5,7 +5,6 @@ const API_ENDPOINT = "/.netlify/functions/translate-turn";
 
 let mediaStream = null;
 let mediaRecorder = null;
-let recordedChunks = [];
 let recordingTimer = null;
 let recordingMimeType = "audio/webm";
 let lastAudioUrl = null;
@@ -86,20 +85,26 @@ async function startRecording() {
     requestingMic = false;
     recordingMimeType = getPreferredMimeType() || "audio/webm";
     mediaRecorder = new MediaRecorder(mediaStream, recordingMimeType ? { mimeType: recordingMimeType } : undefined);
-    recordedChunks = [];
-    mediaRecorder.addEventListener("dataavailable", event => {
-      if (event.data && event.data.size) recordedChunks.push(event.data);
+    const recorder = mediaRecorder;
+    const chunks = [];
+    const mimeType = recordingMimeType;
+    recorder.addEventListener("dataavailable", event => {
+      if (generation === microphoneRequestGeneration && event.data && event.data.size) chunks.push(event.data);
     });
-    mediaRecorder.addEventListener("stop", handleRecordingStopped, { once: true });
+    recorder.addEventListener("stop", () => {
+      if (generation === microphoneRequestGeneration && mediaRecorder === recorder) {
+        void handleRecordingStopped(recorder, chunks, mimeType);
+      }
+    }, { once: true });
     mediaRecorder.start(500);
 
     setStatus("Recording", true);
     setHint("Recording this speaker's turn. Tap Finish & translate when the sentence is complete.");
     setRecordingUi(true);
     recordingTimer = setTimeout(() => {
-      if (mediaRecorder?.state === "recording") {
+      if (generation === microphoneRequestGeneration && mediaRecorder === recorder && recorder.state === "recording") {
         setHint("20-second recording limit reached. Processing this turn.");
-        mediaRecorder.stop();
+        recorder.stop();
       }
     }, MAX_RECORDING_MS);
   } catch (error) {
@@ -128,11 +133,9 @@ function endSession() {
   requestingMic = false;
   if (cancelPlayback) cancelPlayback();
   if (mediaRecorder?.state === "recording") {
-    mediaRecorder.removeEventListener("stop", handleRecordingStopped);
     mediaRecorder.stop();
   }
   releaseMicrophone();
-  recordedChunks = [];
   setStatus("Ready");
   setHint("Session ended. Your microphone is off.");
 }
@@ -149,15 +152,14 @@ function blobToBase64(blob) {
   });
 }
 
-async function handleRecordingStopped() {
+async function handleRecordingStopped(recorder, chunks, fallbackMimeType) {
   if (recordingTimer) {
     clearTimeout(recordingTimer);
     recordingTimer = null;
   }
-  const mimeType = mediaRecorder?.mimeType || recordingMimeType;
-  const audioBlob = new Blob(recordedChunks, { type: mimeType });
+  const mimeType = recorder.mimeType || fallbackMimeType;
+  const audioBlob = new Blob(chunks, { type: mimeType });
   releaseMicrophone();
-  recordedChunks = [];
 
   if (!audioBlob.size) {
     setStatus("Ready");
