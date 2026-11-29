@@ -67,3 +67,29 @@ test('canceled permission rejection cannot unlock a newer pending request',async
  await second;
  assert.equal(h.run('requestingMic'),false);
 });
+
+test('late recorder events cannot release or contaminate a newer recording',async()=>{
+ const h=setup();
+ h.run(`document.getElementById("accessCode").value="test";
+ globalThis.recorders=[];
+ globalThis.MediaRecorder=class {
+ static isTypeSupported(){return true;}
+ constructor(){this.listeners={};recorders.push(this);}
+ addEventListener(name,fn){this.listeners[name]=fn;}
+ start(){this.state="recording";}
+ stop(){this.state="inactive";}
+ emit(name,event){this.listeners[name]?.(event);}
+ };
+ globalThis.window={MediaRecorder};
+ navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})};
+ `);
+ await h.run('startRecording()');
+ h.run('finishRecording(); endSession()');
+ await h.run('startRecording()');
+ h.run('recorders[0].emit("dataavailable",{data:{size:4}}); recorders[0].emit("stop")');
+ assert.equal(h.run('mediaRecorder===recorders[1]'),true);
+ assert.equal(h.run('mediaRecorder.state'),'recording');
+ assert.equal(h.timers.size,1);
+ h.run('endSession()');
+ assert.equal(h.timers.size,0);
+});
