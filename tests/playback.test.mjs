@@ -51,3 +51,19 @@ test('ending session while permission is pending stops late microphone stream',a
  assert.equal(h.run('mediaStream'),null);
  assert.equal(h.elements.get('start').disabled,false);
 });
+
+test('canceled permission rejection cannot unlock a newer pending request',async()=>{
+ const h=setup();
+ h.run('document.getElementById("accessCode").value="test"; globalThis.window={MediaRecorder:true}; globalThis.requests=[]; navigator.mediaDevices={getUserMedia:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))};');
+ const first=h.run('startRecording()');
+ h.run('endSession()');
+ assert.equal(h.elements.get('start').disabled,false);
+ const second=h.run('startRecording()');
+ h.run('requests[0].reject(new Error("late denial"))');
+ await first;
+ assert.equal(h.run('requestingMic'),true);
+ assert.equal(h.elements.get('start').disabled,true);
+ h.run('endSession(); requests[1].resolve({getTracks:()=>[{stop(){}}]})');
+ await second;
+ assert.equal(h.run('requestingMic'),false);
+});
