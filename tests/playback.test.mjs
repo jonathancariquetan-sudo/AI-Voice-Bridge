@@ -93,3 +93,19 @@ test('late recorder events cannot release or contaminate a newer recording',asyn
  h.run('endSession()');
  assert.equal(h.timers.size,0);
 });
+
+test('unsupported preferred MIME types use browser recorder defaults',async()=>{
+ const h=setup();
+ h.run(`document.getElementById("accessCode").value="test";
+ globalThis.MediaRecorder=class {
+ static isTypeSupported(){return false;}
+ constructor(stream,options){globalThis.recorderOptions=options;}
+ addEventListener(){} start(){this.state="recording";} stop(){this.state="inactive";}
+ }; globalThis.window={MediaRecorder};
+ navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})};
+ `);
+ await h.run('startRecording()');
+ assert.equal(h.run('recorderOptions'),undefined);
+ assert.equal(h.run('mediaRecorder.state'),'recording');
+ h.run('endSession()');
+});
