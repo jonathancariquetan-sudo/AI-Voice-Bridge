@@ -14,6 +14,39 @@ let activeAudio = null;
 let cancelPlayback = null;
 let requestingMic = false;
 let microphoneRequestGeneration = 0;
+let stopSilenceMonitor = null;
+
+// Local amplitude-based endpointing; manual finish remains available.
+function monitorSpeechEnd(stream, recorder, generation) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  let context, source, timer;
+  const cleanup = () => {
+    clearInterval(timer);
+    try { source?.disconnect(); } catch {}
+    try { context?.close().catch(() => {}); } catch {}
+  };
+  try {
+    context = new Context();
+    source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let voicedFrames = 0, lastVoice = 0;
+    stopSilenceMonitor = cleanup;
+    context.resume().catch(() => {});
+    timer = setInterval(() => {
+      if (generation !== microphoneRequestGeneration || recorder.state !== "recording") { cleanup(); return; }
+      if (context.state !== "running") return;
+      analyser.getFloatTimeDomainData(samples);
+      const rms = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+      const now = performance.now();
+      if (rms >= 0.025) { voicedFrames++; lastVoice = now; }
+      else if (voicedFrames >= 5 && now - lastVoice >= 1500) finishRecording();
+    }, 100);
+  } catch { cleanup(); }
+}
 
 function setStatus(message, micOn = false) {
   $("status").textContent = "● " + message;
@@ -36,6 +69,7 @@ function setRecordingUi(recording) {
 }
 
 function releaseMicrophone() {
+  if (stopSilenceMonitor) { stopSilenceMonitor(); stopSilenceMonitor = null; }
   if (recordingTimer) {
     clearTimeout(recordingTimer);
     recordingTimer = null;
@@ -98,9 +132,10 @@ async function startRecording() {
       }
     }, { once: true });
     mediaRecorder.start(500);
+    monitorSpeechEnd(stream, recorder, generation);
 
     setStatus("Recording", true);
-    setHint("Recording this speaker's turn. Tap Finish & translate when the sentence is complete.");
+    setHint("Recording this speaker's turn. Pausing after speech finishes the turn automatically when supported; you can also tap Finish & translate.");
     setRecordingUi(true);
     recordingTimer = setTimeout(() => {
       if (generation === microphoneRequestGeneration && mediaRecorder === recorder && recorder.state === "recording") {
@@ -122,6 +157,7 @@ async function startRecording() {
 }
 
 function finishRecording() {
+  if (stopSilenceMonitor) { stopSilenceMonitor(); stopSilenceMonitor = null; }
   if (mediaRecorder?.state === "recording") {
     mediaRecorder.stop();
     setStatus("Preparing audio");
