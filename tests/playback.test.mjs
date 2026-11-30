@@ -117,6 +117,7 @@ test('ending translation aborts fetch and suppresses late response',async()=>{
  h.run(`globalThis.AbortController=class {constructor(){this.signal={aborted:false};} abort(){this.signal.aborted=true;}};
  globalThis.fetch=(url,options)=>{globalThis.requestSignal=options.signal;return new Promise(resolve=>{globalThis.resolveFetch=resolve;});};
  blobToBase64=async()=>"YQ=="; document.getElementById("accessCode").value="test";`);
+ h.run('document.getElementById("original").textContent="before"; document.getElementById("translated").textContent="before";');
  const pending=h.run('sendForTranslation({}, "audio/webm")');
  await Promise.resolve();
  assert.equal(h.elements.get('stop').disabled,false);
@@ -124,7 +125,8 @@ test('ending translation aborts fetch and suppresses late response',async()=>{
  assert.equal(h.run('requestSignal.aborted'),true);
  h.run('resolveFetch({ok:true,json:async()=>({originalText:"late",translatedText:"late"})})');
  await pending;
- assert.notEqual(h.elements.get('original').textContent,'late');
+ assert.equal(h.elements.get('original').textContent,'before');
+ assert.equal(h.elements.get('translated').textContent,'before');
  assert.equal(h.run('isProcessing'),false);
  assert.equal(h.elements.get('start').disabled,false);
 });
