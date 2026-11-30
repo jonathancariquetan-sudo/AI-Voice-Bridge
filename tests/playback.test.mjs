@@ -130,3 +130,38 @@ test('ending translation aborts fetch and suppresses late response',async()=>{
  assert.equal(h.run('isProcessing'),false);
  assert.equal(h.elements.get('start').disabled,false);
 });
+
+
+function speechHarness(){
+ const h=setup();
+ h.run(`globalThis.clock=0; globalThis.level=0; globalThis.ticks=new Map(); globalThis.closed=0; globalThis.disconnected=0;
+ globalThis.performance={now:()=>clock};
+ globalThis.setInterval=fn=>{const key=Symbol();ticks.set(key,fn);return key;};
+ globalThis.clearInterval=key=>ticks.delete(key);
+ globalThis.window={AudioContext:class {
+ state="running"; resume(){return Promise.resolve();} close(){closed++;return Promise.resolve();}
+ createMediaStreamSource(){return {connect(){},disconnect(){disconnected++;}};}
+ createAnalyser(){return {getFloatTimeDomainData(samples){samples.fill(level);}};}
+ }};
+ mediaRecorder={state:"recording",stop(){this.state="inactive";}};
+ monitorSpeechEnd({},mediaRecorder,microphoneRequestGeneration);
+ globalThis.advance=(n,value)=>{level=value;for(let i=0;i<n;i++){clock+=100;for(const fn of [...ticks.values()])fn();}};
+ `);
+ return h;
+}
+test('endpointing ignores initial silence and finishes after voiced frames plus silence',()=>{
+ const h=speechHarness();
+ h.run('advance(30,0)');assert.equal(h.run('mediaRecorder.state'),'recording');
+ h.run('advance(5,0.1); advance(14,0)');assert.equal(h.run('mediaRecorder.state'),'recording');
+ h.run('advance(1,0)');assert.equal(h.run('mediaRecorder.state'),'inactive');
+ assert.equal(h.run('ticks.size'),0);assert.equal(h.run('closed'),1);
+});
+test('manual finish releases endpointing resources',()=>{
+ const h=speechHarness();h.run('finishRecording()');
+ assert.equal(h.run('ticks.size'),0);assert.equal(h.run('disconnected'),1);
+ assert.equal(h.run('closed'),1);
+});
+test('stale endpointing generation cannot finish recording',()=>{
+ const h=speechHarness();h.run('advance(5,0.1); microphoneRequestGeneration++; advance(20,0)');
+ assert.equal(h.run('mediaRecorder.state'),'recording');assert.equal(h.run('ticks.size'),0);
+});
