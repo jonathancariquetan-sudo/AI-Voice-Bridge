@@ -9,6 +9,7 @@ let recordingTimer = null;
 let recordingMimeType = "audio/webm";
 let lastAudioUrl = null;
 let isProcessing = false;
+let translationController = null;
 let activeAudio = null;
 let cancelPlayback = null;
 let requestingMic = false;
@@ -26,7 +27,7 @@ function setHint(message) {
 function setRecordingUi(recording) {
   $("start").disabled = recording || isProcessing || !!activeAudio || requestingMic;
   $("test").disabled = !recording || isProcessing;
-  $("stop").disabled = !mediaStream && !recording && !activeAudio && !requestingMic;
+  $("stop").disabled = !mediaStream && !recording && !activeAudio && !requestingMic && !isProcessing;
   $("play").disabled = !lastAudioUrl || recording || !!mediaStream || requestingMic || isProcessing || !!activeAudio;
   $("start").innerHTML = recording
     ? "<span>🎙</span><strong>RECORDING</strong>"
@@ -130,6 +131,7 @@ function finishRecording() {
 
 function endSession() {
   ++microphoneRequestGeneration;
+  if (translationController) translationController.abort();
   requestingMic = false;
   if (cancelPlayback) cancelPlayback();
   if (mediaRecorder?.state === "recording") {
@@ -171,10 +173,12 @@ async function handleRecordingStopped(recorder, chunks, fallbackMimeType) {
 }
 
 async function sendForTranslation(audioBlob, mimeType) {
+  const controller = new AbortController();
+  translationController = controller;
   isProcessing = true;
   $("start").disabled = true;
   $("test").disabled = true;
-  $("stop").disabled = true;
+  $("stop").disabled = false;
   $("play").disabled = true;
   setStatus("Translating");
   setHint("Sending this short audio turn securely for speech recognition and translation…");
@@ -185,7 +189,9 @@ async function sendForTranslation(audioBlob, mimeType) {
     const targetLanguage = isReply ? $("source").value : $("target").value;
     const audioBase64 = await blobToBase64(audioBlob);
 
+    if (controller.signal.aborted) return;
     const response = await fetch(API_ENDPOINT, {
+      signal: controller.signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -195,6 +201,7 @@ async function sendForTranslation(audioBlob, mimeType) {
     });
 
     const result = await response.json().catch(() => ({}));
+    if (controller.signal.aborted) return;
     if (!response.ok) {
       if (response.status === 404) {
         throw new Error("AI backend is not deployed on this website yet. The Netlify deployment is the next setup step.");
@@ -217,9 +224,11 @@ async function sendForTranslation(audioBlob, mimeType) {
     setHint("Translation complete. Tap Play translation to hear the generated voice.");
     await playTranslation();
   } catch (error) {
+    if (controller.signal.aborted) return;
     setStatus("Ready");
     setHint(error.message || "Could not complete this translation.");
   } finally {
+    translationController = null;
     isProcessing = false;
     setRecordingUi(false);
   }
