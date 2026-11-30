@@ -109,3 +109,22 @@ test('unsupported preferred MIME types use browser recorder defaults',async()=>{
  assert.equal(h.run('mediaRecorder.state'),'recording');
  h.run('endSession()');
 });
+
+test('ending translation aborts fetch and suppresses late response',async()=>{
+ const h=setup();
+ h.run(`globalThis.AbortController = undefined;`);
+ // Inject a minimal controller and deferred fetch into the browser VM.
+ h.run(`globalThis.AbortController=class {constructor(){this.signal={aborted:false};} abort(){this.signal.aborted=true;}};
+ globalThis.fetch=(url,options)=>{globalThis.requestSignal=options.signal;return new Promise(resolve=>{globalThis.resolveFetch=resolve;});};
+ blobToBase64=async()=>"YQ=="; document.getElementById("accessCode").value="test";`);
+ const pending=h.run('sendForTranslation({}, "audio/webm")');
+ await Promise.resolve();
+ assert.equal(h.elements.get('stop').disabled,false);
+ h.run('endSession()');
+ assert.equal(h.run('requestSignal.aborted'),true);
+ h.run('resolveFetch({ok:true,json:async()=>({originalText:"late",translatedText:"late"})})');
+ await pending;
+ assert.notEqual(h.elements.get('original').textContent,'late');
+ assert.equal(h.run('isProcessing'),false);
+ assert.equal(h.elements.get('start').disabled,false);
+});
