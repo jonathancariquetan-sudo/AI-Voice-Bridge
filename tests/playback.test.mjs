@@ -173,3 +173,46 @@ test('stale endpointing generation cannot finish recording',()=>{
  p=h.run('playTranslation()');await Promise.resolve();h.audios[2].dispatchEvent(new Event('error'));assert.equal(await p,'failed');
  assert.equal(h.timers.size,0);
  });
+
+
+function conversationHarness(outcome, enabled=true){
+ const h=setup();
+ h.run(`globalThis.AbortController=class {constructor(){this.signal={aborted:false};} abort(){this.signal.aborted=true;}};
+ globalThis.Blob=class {}; globalThis.atob=()=> "a";
+ globalThis.URL={revokeObjectURL(){},createObjectURL(){return "blob:next";}};
+ blobToBase64=async()=> "YQ==";
+ globalThis.fetch=async()=>({ok:true,json:async()=>({originalText:"hello",translatedText:"test",audioBase64:"YQ=="})});
+ globalThis.restarts=0; startRecording=async()=>{restarts++;};
+ $("direction").value="incoming"; $("source").value="ar"; $("target").value="en"; $("accessCode").value="test";
+ $("continuous").checked=${enabled};
+ playTranslation=async()=>"${outcome}";`);
+ return h;
+}
+test('continuous mode alternates directions only after completed playback',async()=>{
+ const h=conversationHarness('completed');
+ await h.run('sendForTranslation({}, "audio/webm")');
+ assert.equal(h.run('$("direction").value'),'reply');
+ assert.equal(h.run('restarts'),1);
+ await h.run('sendForTranslation({}, "audio/webm")');
+ assert.equal(h.run('$("direction").value'),'incoming');
+ assert.equal(h.run('restarts'),2);
+});
+test('continuous mode never restarts after failed or canceled playback or without opt-in',async()=>{
+ for(const [outcome,enabled] of [['failed',true],['canceled',true],['completed',false]]){
+  const h=conversationHarness(outcome,enabled);
+  await h.run('sendForTranslation({}, "audio/webm")');
+  assert.equal(h.run('restarts'),0);
+  assert.equal(h.run('$("direction").value'),'incoming');
+ }
+});
+test('ending session during playback prevents even a late completed outcome from restarting',async()=>{
+ const h=conversationHarness('completed');
+ h.run('playTranslation=()=>new Promise(resolve=>{globalThis.finishPlayback=resolve;})');
+ const pending=h.run('sendForTranslation({}, "audio/webm")');
+ for(let i=0;i<20 && h.run('typeof finishPlayback')!=='function';i++) await Promise.resolve();
+ assert.equal(h.run('typeof finishPlayback'),'function');
+ h.run('endSession(); finishPlayback("completed")');
+ await pending;
+ assert.equal(h.run('restarts'),0);
+ assert.equal(h.run('$("continuous").checked'),false);
+});
