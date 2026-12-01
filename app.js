@@ -20,8 +20,11 @@ let stopSilenceMonitor = null;
 function monitorSpeechEnd(stream, recorder, generation) {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return;
-  let context, source, timer;
+  let context, source, timer, cleaned = false;
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (stopSilenceMonitor === cleanup) stopSilenceMonitor = null;
     clearInterval(timer);
     try { source?.disconnect(); } catch {}
     try { context?.close().catch(() => {}); } catch {}
