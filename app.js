@@ -169,6 +169,7 @@ function finishRecording() {
 }
 
 function endSession() {
+  if ($("continuous")) $("continuous").checked = false;
   ++microphoneRequestGeneration;
   if (translationController) translationController.abort();
   requestingMic = false;
@@ -212,6 +213,8 @@ async function handleRecordingStopped(recorder, chunks, fallbackMimeType) {
 }
 
 async function sendForTranslation(audioBlob, mimeType) {
+  const generation = microphoneRequestGeneration;
+  let restart = false;
   const controller = new AbortController();
   translationController = controller;
   isProcessing = true;
@@ -261,7 +264,9 @@ async function sendForTranslation(audioBlob, mimeType) {
 
     setStatus("Translation ready");
     setHint("Translation complete. Tap Play translation to hear the generated voice.");
-    await playTranslation();
+    const outcome = await playTranslation();
+    restart = outcome === "completed" && $("continuous")?.checked === true && !controller.signal.aborted && generation === microphoneRequestGeneration;
+    if (restart) $("direction").value = isReply ? "incoming" : "reply";
   } catch (error) {
     if (controller.signal.aborted) return;
     setStatus("Ready");
@@ -270,6 +275,7 @@ async function sendForTranslation(audioBlob, mimeType) {
     translationController = null;
     isProcessing = false;
     setRecordingUi(false);
+    if (restart && generation === microphoneRequestGeneration && $("continuous")?.checked === true) void startRecording();
   }
 }
 
