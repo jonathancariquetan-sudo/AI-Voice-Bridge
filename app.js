@@ -274,36 +274,39 @@ async function sendForTranslation(audioBlob, mimeType) {
 }
 
 async function playTranslation() {
-  if (!lastAudioUrl || activeAudio || mediaStream || requestingMic) return;
+  if (!lastAudioUrl || activeAudio || mediaStream || requestingMic) return "unavailable";
   const audio = new Audio(lastAudioUrl);
   activeAudio = audio;
   setRecordingUi(false);
   setStatus("Playing translation");
   try {
-    await new Promise((resolve, reject) => {
+    const outcome = await new Promise((resolve, reject) => {
       let settled = false;
-      const finish = (error) => {
+      const finish = (error, outcome) => {
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
         audio.removeEventListener("ended", ended);
         audio.removeEventListener("error", failed);
-        if (cancelPlayback === ended) cancelPlayback = null;
+        if (cancelPlayback === canceled) cancelPlayback = null;
         audio.pause();
-        error ? reject(error) : resolve();
+        error ? reject(error) : resolve(outcome);
       };
-      const ended = () => finish();
+      const ended = () => finish(null, "completed");
+      const canceled = () => finish(null, "canceled");
       const failed = () => finish(new Error("Audio playback failed"));
       const timeout = setTimeout(() => failed(), 120000);
-      cancelPlayback = ended;
+      cancelPlayback = canceled;
       audio.addEventListener("ended", ended, { once: true });
       audio.addEventListener("error", failed, { once: true });
-      Promise.resolve().then(() => { if (cancelPlayback === ended) return audio.play(); }).catch(finish);
+      Promise.resolve().then(() => { if (cancelPlayback === canceled) return audio.play(); }).catch(finish);
     });
-    setStatus("Ready");
+    if (outcome === "completed") setStatus("Ready");
+    return outcome;
   } catch {
     setStatus("Ready");
     setHint("Translation is ready. Tap Play translation to start audio playback.");
+    return "failed";
   } finally {
     activeAudio = null;
     setRecordingUi(false);
