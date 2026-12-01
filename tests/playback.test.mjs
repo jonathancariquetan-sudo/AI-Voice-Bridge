@@ -165,3 +165,11 @@ test('stale endpointing generation cannot finish recording',()=>{
  const h=speechHarness();h.run('advance(5,0.1); microphoneRequestGeneration++; advance(20,0)');
  assert.equal(h.run('mediaRecorder.state'),'recording');assert.equal(h.run('ticks.size'),0);
 });
+
+ test('playback outcome distinguishes completion cancellation and failure',async()=>{
+ const h=setup();let p=h.run('playTranslation()');await Promise.resolve();
+ h.audios[0].dispatchEvent(new Event('ended'));assert.equal(await p,'completed');
+ p=h.run('playTranslation()');await Promise.resolve();h.run('endSession()');assert.equal(await p,'canceled');
+ p=h.run('playTranslation()');await Promise.resolve();h.audios[2].dispatchEvent(new Event('error'));assert.equal(await p,'failed');
+ assert.equal(h.timers.size,0);
+ });
