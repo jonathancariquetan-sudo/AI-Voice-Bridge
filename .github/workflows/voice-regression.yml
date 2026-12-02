@@ -15,3 +15,10 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/gemini-translation.test.mjs tests/translate-turn.test.mjs tests/playback.test.mjs tests/pwa-build.test.mjs
+      - name: Verify Kotlin routing policies
+        run: |
+          set -eu
+          kotlinc android-prototype/RoutePolicy.kt android-prototype/RoutePolicyTest.kt -include-runtime -d /tmp/route-policy.jar
+          java -jar /tmp/route-policy.jar
+          kotlinc android-prototype/DeviceGate.kt -include-runtime -d /tmp/device-gate.jar
+          java -jar /tmp/device-gate.jar
