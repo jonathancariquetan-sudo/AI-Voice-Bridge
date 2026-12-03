@@ -20,3 +20,11 @@ for(const [sourceLanguage,targetLanguage,originalText,translatedText] of [
 test('missing configuration prevents network call',async()=>{await assert.rejects(translateAudio({...base,apiKey:'',fetchImpl:async()=>assert.fail('unexpected call')}),/configuration/);});
 test('upstream error is sanitized',async()=>{await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:false,status:429})}),/429/);});
 test('invalid response rejected',async()=>{await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({})})}),/Invalid Gemini response/);});
+
+test('thought parts are excluded and translated text is trimmed',async()=>{
+ const result=await translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{thought:true,text:'internal reasoning'},{text:'{"originalText":"  Hello  ",'},{text:'"translatedText":"  مرحبا  "}'}]}}]})})});
+ assert.deepEqual(result,{originalText:'Hello',translatedText:'مرحبا'});
+});
+test('non-string translation is rejected',async()=>{
+ await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:'{"originalText":"Hello","translatedText":42}'}]}}]})})}),/Invalid Gemini response/);
+});
