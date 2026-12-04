@@ -129,6 +129,16 @@ async function startRecording() {
     recorder.addEventListener("dataavailable", event => {
       if (generation === microphoneRequestGeneration && event.data && event.data.size) chunks.push(event.data);
     });
+    // Fatal recorder errors may be followed by dataavailable and stop.
+    // https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/start
+    recorder.addEventListener("error", () => {
+      if (generation !== microphoneRequestGeneration || mediaRecorder !== recorder) return;
+      ++microphoneRequestGeneration;
+      if ($("continuous")) $("continuous").checked = false;
+      releaseMicrophone();
+      setStatus("Ready");
+      setHint("Recording failed. Please start a new turn.");
+    }, { once: true });
     recorder.addEventListener("stop", () => {
       if (generation === microphoneRequestGeneration && mediaRecorder === recorder) {
         void handleRecordingStopped(recorder, chunks, mimeType);
