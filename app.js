@@ -267,7 +267,12 @@ async function sendForTranslation(audioBlob, mimeType) {
     $("translated").classList.remove("muted");
 
     if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+    lastAudioUrl = null;
+    if (typeof result.audioBase64 !== "string" || !result.audioBase64.trim()) {
+      throw new Error("Translation audio is unavailable. Please try again.");
+    }
     const audioBytes = Uint8Array.from(atob(result.audioBase64), char => char.charCodeAt(0));
+    if (!audioBytes.length) throw new Error("Translation audio is empty. Please try again.");
     const audioBlobResult = new Blob([audioBytes], { type: result.audioMimeType || "audio/mpeg" });
     lastAudioUrl = URL.createObjectURL(audioBlobResult);
     $("play").disabled = false;
