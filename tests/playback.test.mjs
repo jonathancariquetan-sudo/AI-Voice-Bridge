@@ -11,7 +11,7 @@ function setup(){
   pause(){this.paused=true;}
  }
  const document={getElementById(id){if(!elements.has(id))elements.set(id,{addEventListener(){},classList:{toggle(){},add(){},remove(){}}});return elements.get(id);}};
- const ctx=vm.createContext({Audio,document,navigator:{},setTimeout(fn){const key=Symbol();timers.set(key,fn);return key;},clearTimeout(key){timers.delete(key);}});
+ const ctx=vm.createContext({Audio,document,URL:{revokeObjectURL(){}},navigator:{},setTimeout(fn){const key=Symbol();timers.set(key,fn);return key;},clearTimeout(key){timers.delete(key);}});
  vm.runInContext(source+'\nlastAudioUrl="blob:test";',ctx);
  return {audios,timers,elements,run:code=>vm.runInContext(code,ctx)};
 }
@@ -257,3 +257,13 @@ test('missing translation audio invalidates previous replay and prevents restart
  assert.equal(h.elements.get('play').disabled,true);
  assert.equal(h.run('restarts'),0);
 });
+
+ test('failed translation request invalidates previous replay and prevents restart',async()=>{
+ const h=conversationHarness('completed');
+ h.run('globalThis.revoked=[]; URL.revokeObjectURL=url=>revoked.push(url); fetch=async()=>({ok:false,status:503,json:async()=>({error:"Unavailable"})});');
+ await h.run('sendForTranslation({}, "audio/webm")');
+ assert.equal(h.run('lastAudioUrl'),null);
+ assert.equal(h.run('revoked[0]'),'blob:test');
+ assert.equal(h.elements.get('play').disabled,true);
+ assert.equal(h.run('restarts'),0);
+ });
