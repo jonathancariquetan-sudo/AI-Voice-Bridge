@@ -18,6 +18,7 @@ test('Gemini endpoint regression, mocked network only', async () => {
   }
   assert.equal(url,'https://api.openai.com/v1/audio/speech');
   assert.equal(JSON.parse(options.body).input,'مرحبا');
+  if(mode==='speech-failure') return new Response('{}',{status:503});
   return new Response(new Uint8Array([1,2,3]));
  };
  const request=(headers={},body={audioBase64:'AA==',mimeType:'audio/wav',sourceLanguage:'en-US',targetLanguage:'ar-SA'})=>new Request('https://example.test/translate',{method:'POST',headers:{origin:'https://example.test',host:'example.test','x-app-access-code':'test-access',...headers},body:JSON.stringify(body)});
@@ -30,6 +31,13 @@ test('Gemini endpoint regression, mocked network only', async () => {
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),{originalText:'Hello',translatedText:'مرحبا',audioBase64:'AQID',audioMimeType:'audio/mpeg',sourceLanguage:'en-US',targetLanguage:'ar-SA'});
   assert.equal(calls.length,2);
+  mode='speech-failure'; calls=[];
+  assert.equal((await handler(request())).status,502);
+  assert.equal(calls.length,2);
+  delete process.env.GEMINI_MODEL; calls=[];
+  assert.equal((await handler(request())).status,503);
+  assert.equal(calls.length,0);
+  process.env.GEMINI_MODEL='test-model';
   mode='failure'; calls=[];
   assert.equal((await handler(request())).status,502);
   assert.equal(calls.length,1);
