@@ -247,3 +247,13 @@ test('fatal recorder error releases microphone and ignores trailing stop and sta
  h.run('endSession()');
  assert.equal(h.run('released'),2);
 });
+
+test('missing translation audio invalidates previous replay and prevents restart',async()=>{
+ const h=conversationHarness('completed');
+ h.run('globalThis.revoked=[]; URL.revokeObjectURL=url=>revoked.push(url); fetch=async()=>({ok:true,json:async()=>({originalText:"new",translatedText:"new"})});');
+ await h.run('sendForTranslation({}, "audio/webm")');
+ assert.equal(h.run('lastAudioUrl'),null);
+ assert.equal(h.run('revoked[0]'),'blob:test');
+ assert.equal(h.elements.get('play').disabled,true);
+ assert.equal(h.run('restarts'),0);
+});
