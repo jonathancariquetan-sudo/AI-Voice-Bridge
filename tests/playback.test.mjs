@@ -216,3 +216,34 @@ test('ending session during playback prevents even a late completed outcome from
  assert.equal(h.run('restarts'),0);
  assert.equal(h.run('$("continuous").checked'),false);
 });
+
+test('fatal recorder error releases microphone and ignores trailing stop and stale errors',async()=>{
+ const h=setup();
+ h.run(`document.getElementById("accessCode").value="test";
+ globalThis.recorders=[]; globalThis.released=0; globalThis.sent=0;
+ sendForTranslation=async()=>{sent++;};
+ globalThis.MediaRecorder=class {
+ static isTypeSupported(){return true;}
+ constructor(){this.listeners={};recorders.push(this);}
+ addEventListener(name,fn){this.listeners[name]=fn;}
+ start(){this.state="recording";}
+ stop(){this.state="inactive";}
+ emit(name,event){this.listeners[name]?.(event);}
+ };
+ globalThis.window={MediaRecorder};
+ navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[{stop(){released++;}}]})};
+ $("continuous").checked=true;`);
+ await h.run('startRecording()');
+ h.run('recorders[0].state="inactive"; recorders[0].emit("error"); recorders[0].emit("dataavailable",{data:{size:4}}); recorders[0].emit("stop")');
+ assert.equal(h.run('released'),1);
+ assert.equal(h.run('sent'),0);
+ assert.equal(h.run('mediaRecorder'),null);
+ assert.equal(h.run('$("continuous").checked'),false);
+ assert.equal(h.elements.get('start').disabled,false);
+ assert.equal(h.timers.size,0);
+ await h.run('startRecording()');
+ h.run('recorders[0].emit("error"); recorders[0].emit("stop")');
+ assert.equal(h.run('mediaRecorder===recorders[1]'),true);
+ h.run('endSession()');
+ assert.equal(h.run('released'),2);
+});
