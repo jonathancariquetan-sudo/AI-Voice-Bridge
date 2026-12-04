@@ -228,6 +228,8 @@ async function sendForTranslation(audioBlob, mimeType) {
   const controller = new AbortController();
   translationController = controller;
   isProcessing = true;
+  if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+  lastAudioUrl = null;
   $("start").disabled = true;
   $("test").disabled = true;
   $("stop").disabled = false;
@@ -266,8 +268,6 @@ async function sendForTranslation(audioBlob, mimeType) {
     $("original").classList.remove("muted");
     $("translated").classList.remove("muted");
 
-    if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
-    lastAudioUrl = null;
     if (typeof result.audioBase64 !== "string" || !result.audioBase64.trim()) {
       throw new Error("Translation audio is unavailable. Please try again.");
     }
