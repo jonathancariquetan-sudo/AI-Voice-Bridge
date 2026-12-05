@@ -172,6 +172,7 @@ export default async (request) => {
     }
 
     const speechBuffer = Buffer.from(await speechResponse.arrayBuffer());
+    if (!speechBuffer.length) return json(502, { error: "Translation is ready, but voice generation returned no audio." });
     return json(200, {
       originalText,
       translatedText,
