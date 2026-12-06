@@ -32,6 +32,16 @@ test('Gemini endpoint regression, mocked network only', async () => {
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),{originalText:'Hello',translatedText:'مرحبا',audioBase64:'AQID',audioMimeType:'audio/mpeg',sourceLanguage:'en-US',targetLanguage:'ar-SA'});
   assert.equal(calls.length,2);
+  // Verify both required language pairs reach the configured provider and preserve routing metadata.
+  for (const [sourceLanguage,targetLanguage] of [['ar-SA','en-US'],['fil-PH','en-US'],['en-US','fil-PH']]) {
+   calls=[];
+   const pairResponse=await handler(request({}, {audioBase64:'AA==',mimeType:'audio/wav',sourceLanguage,targetLanguage}));
+   assert.equal(pairResponse.status,200);
+   const pair=await pairResponse.json();
+   assert.equal(pair.sourceLanguage,sourceLanguage);
+   assert.equal(pair.targetLanguage,targetLanguage);
+   assert.equal(calls.length,2);
+  }
   mode='speech-failure'; calls=[];
   assert.equal((await handler(request())).status,502);
   assert.equal(calls.length,2);
