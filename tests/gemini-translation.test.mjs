@@ -28,3 +28,11 @@ test('thought parts are excluded and translated text is trimmed',async()=>{
 test('non-string translation is rejected',async()=>{
  await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:'{"originalText":"Hello","translatedText":42}'}]}}]})})}),/Invalid Gemini response/);
 });
+
+test('silent audio returns empty transcript and translation',async()=>{
+ const result=await translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({originalText:'  ',translatedText:''})}]}}]})})});
+ assert.deepEqual(result,{originalText:'',translatedText:''});
+});
+test('invalid model identifier prevents network request',async()=>{
+ await assert.rejects(translateAudio({...base,model:'../invalid',fetchImpl:async()=>assert.fail('unexpected call')}),/configuration/);
+});
