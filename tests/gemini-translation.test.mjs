@@ -36,3 +36,10 @@ test('silent audio returns empty transcript and translation',async()=>{
 test('invalid model identifier prevents network request',async()=>{
  await assert.rejects(translateAudio({...base,model:'../invalid',fetchImpl:async()=>assert.fail('unexpected call')}),/configuration/);
 });
+
+test('malformed upstream JSON rejects rather than returning a translation',async()=>{
+ await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:'not JSON'}]}}]})})}),SyntaxError);
+});
+test('blocked response without candidates cannot produce a translation',async()=>{
+ await assert.rejects(translateAudio({...base,fetchImpl:async()=>({ok:true,json:async()=>({promptFeedback:{blockReason:'SAFETY'}})})}),/Invalid Gemini response/);
+});
