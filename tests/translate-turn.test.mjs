@@ -17,6 +17,8 @@ test('Gemini endpoint regression, mocked network only', async () => {
    return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({originalText:mode==='empty'?'':'Hello',translatedText:'مرحبا'})}]}}]});
   }
   assert.equal(url,'https://api.openai.com/v1/audio/speech');
+  assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(options.signal.aborted,false);
   assert.equal(JSON.parse(options.body).input,'مرحبا');
   if(mode==='speech-failure') return new Response('{}',{status:503});
   if(mode==='speech-empty') return new Response(new Uint8Array());
