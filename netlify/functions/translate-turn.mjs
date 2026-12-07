@@ -153,6 +153,7 @@ export default async (request) => {
 
     const speechResponse = await fetch("https://api.openai.com/v1/audio/speech", {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json"
