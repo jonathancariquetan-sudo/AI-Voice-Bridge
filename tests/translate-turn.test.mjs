@@ -20,6 +20,9 @@ test('Gemini endpoint regression, mocked network only', async () => {
   assert.ok(options.signal instanceof AbortSignal);
   assert.equal(options.signal.aborted,false);
   assert.equal(JSON.parse(options.body).input,'مرحبا');
+  if(mode==='speech-timeout') return new Promise((resolve,reject)=>{
+   options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+  });
   if(mode==='speech-failure') return new Response('{}',{status:503});
   if(mode==='speech-empty') return new Response(new Uint8Array());
   return new Response(new Uint8Array([1,2,3]));
@@ -47,6 +50,21 @@ test('Gemini endpoint regression, mocked network only', async () => {
   mode='speech-failure'; calls=[];
   assert.equal((await handler(request())).status,502);
   assert.equal(calls.length,2);
+  // Exercise a real abort event with a shortened deadline; no external network.
+  const originalTimeout=AbortSignal.timeout;
+  try {
+   AbortSignal.timeout=(ms)=>{
+    assert.equal(ms,15000);
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(new DOMException('Test deadline','TimeoutError')),10);
+    return controller.signal;
+   };
+   mode='speech-timeout'; calls=[];
+   const timedOut=await handler(request());
+   assert.equal(timedOut.status,500);
+   assert.equal(calls.length,2);
+   assert.match((await timedOut.json()).error,/could not complete/);
+  } finally { AbortSignal.timeout=originalTimeout; }
   mode='speech-empty'; calls=[];
   assert.equal((await handler(request())).status,502);
   assert.equal(calls.length,2);
