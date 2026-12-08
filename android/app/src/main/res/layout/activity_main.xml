@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#081321"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:text="@string/app_name" android:textColor="#F2F7FB" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:background="@drawable/pill" android:paddingHorizontal="12dp" android:paddingVertical="6dp"
+                android:text="@string/state_idle" android:textColor="#ADC2D2" android:textSize="13sp"
+                android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/Label" android:text="@string/you_speak" />
+                <Spinner android:id="@+id/myLanguage" android:layout_width="match_parent" android:layout_height="48dp" />
+            </LinearLayout>
+            <TextView android:layout_width="32dp" android:layout_height="wrap_content" android:layout_gravity="bottom"
+                android:gravity="center" android:paddingBottom="12dp" android:text="↔" android:textColor="#45D7E7" android:textSize="20sp" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/Label" android:text="@string/other_speaks" />
+                <Spinner android:id="@+id/otherLanguage" android:layout_width="match_parent" android:layout_height="48dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card" android:orientation="vertical" android:gravity="center_horizontal">
+            <Switch android:id="@+id/handsFree" style="@style/Toggle" android:text="@string/hands_free" />
+            <Button android:id="@+id/start" android:layout_width="160dp" android:layout_height="160dp" android:layout_marginTop="12dp"
+                android:background="@drawable/mic_button" android:text="@string/start" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+            <ProgressBar android:id="@+id/level" style="@android:style/Widget.Material.ProgressBar.Horizontal"
+                android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="12dp" android:max="100" />
+            <TextView android:id="@+id/hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:gravity="center" android:text="@string/hint_start" android:textColor="#B4C6D5" android:textSize="15sp"
+                android:accessibilityLiveRegion="polite" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                <Button android:id="@+id/finish" style="@style/Action" android:text="@string/finish_turn" />
+                <Button android:id="@+id/skip" style="@style/Action" android:text="@string/skip" />
+                <Button android:id="@+id/resume" style="@style/Action" android:text="@string/resume" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card" android:orientation="vertical">
+            <TextView style="@style/Label" android:text="@string/latest" />
+            <TextView android:id="@+id/original" style="@style/Body" android:textDirection="anyRtl" android:text="@string/waiting" />
+            <TextView android:id="@+id/translated" style="@style/Body" android:textColor="#9BE9F1" android:textDirection="anyRtl" />
+            <TextView android:id="@+id/route" style="@style/Small" android:layout_marginTop="8dp" />
+            <TextView android:id="@+id/historyLabel" style="@style/Label" android:layout_marginTop="12dp" android:text="@string/history" />
+            <TextView android:id="@+id/history" style="@style/Small" android:textDirection="anyRtl" />
+            <Button android:id="@+id/clear" style="@style/ActionWide" android:text="@string/clear_history" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card" android:orientation="vertical">
+            <TextView style="@style/Label" android:text="@string/audio_routing" />
+            <TextView style="@style/Small" android:text="@string/me_output" />
+            <Spinner android:id="@+id/meOutput" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView style="@style/Small" android:text="@string/other_output" />
+            <Spinner android:id="@+id/otherOutput" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView style="@style/Small" android:text="@string/microphone" />
+            <Spinner android:id="@+id/micMode" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView style="@style/Small" android:text="@string/voice" />
+            <Spinner android:id="@+id/voice" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView style="@style/Small" android:text="@string/pause" />
+            <Spinner android:id="@+id/pause" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView android:id="@+id/devices" style="@style/Small" android:layout_marginTop="6dp" />
+            <Button android:id="@+id/testRoute" style="@style/ActionWide" android:text="@string/test_route" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card" android:orientation="vertical">
+            <TextView style="@style/Label" android:text="@string/connection" />
+            <EditText android:id="@+id/backendUrl" style="@style/Input" android:inputType="textUri" android:hint="@string/backend_hint" />
+            <EditText android:id="@+id/accessCode" style="@style/Input" android:inputType="textPassword" android:hint="@string/code_hint" />
+            <CheckBox android:id="@+id/rememberCode" style="@style/Toggle" android:text="@string/remember_code" />
+            <Button android:id="@+id/testConnection" style="@style/ActionWide" android:text="@string/test_connection" />
+            <TextView style="@style/Small" android:layout_marginTop="8dp" android:text="@string/privacy" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
