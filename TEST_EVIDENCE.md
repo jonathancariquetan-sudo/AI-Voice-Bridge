@@ -96,7 +96,9 @@ The compiler reported two warnings in this run:
 - `BackendClient.kt:108`: unnecessary `!!`
 - `ConversationEngine.kt:48`: `java.lang.Object` used as a lock
 
-Both are fixed in the next commit (`ReentrantLock` + `Condition`). The CI result for that commit is recorded below.
+Both are fixed in commit 3fb0235 (`ReentrantLock` + `Condition`).
+
+**Run 48053949058 (commit 3fb0235):** all three jobs succeeded. The Android compile step reported **no warnings**. `testDebugUnitTest` succeeded in 1m 28s, `lintDebug` in 37s and `assembleDebug` in 23s. Artifact `ai-voice-bridge-debug-apk` is 946,696 bytes.
 
 **Local build: not completed.** Maven Central returned HTTP 429 (Too Many Requests) through this environment's proxy on every attempt (11 attempts in total). The CI runner is the only place the app has been compiled.
 
