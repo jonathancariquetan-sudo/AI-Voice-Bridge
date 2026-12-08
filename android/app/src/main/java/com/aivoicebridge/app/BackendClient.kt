@@ -105,7 +105,7 @@ class BackendClient(baseUrl: String, private val accessCode: String,
             val message = when {
                 status == 404 -> "The AI backend is not deployed at this address."
                 json?.optString("error").isNullOrEmpty() -> "Request failed (HTTP $status)."
-                else -> json!!.optString("error")
+                else -> json.optString("error")
             }
             val retryable = json?.optBoolean("retryable", false) == true || status in setOf(429, 503, 504)
             val retryAfter = retryAfterHeader ?: json?.optInt("retryAfter", 2) ?: 2

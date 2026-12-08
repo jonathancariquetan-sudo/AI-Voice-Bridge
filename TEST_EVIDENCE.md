@@ -82,7 +82,25 @@ These numbers measure the client and server code path with an **instant mock pro
 | `BackendParsingTest` | ANDROID-UNIT | Request body matches the server contract (auto, WAV, deferSpeech, context ≤4); success parsing; 429/401/config/422/404/504 classification; empty translation; unreadable body; HTTPS policy |
 
 ### 4a. Android results
-_Pending: filled in from the local build and CI run below._
+**Category: ANDROID-UNIT + build (GitHub Actions, ubuntu runner, JDK 21). Not run on an emulator or a phone.**
+
+| Run | Commit | Job | Result |
+|---|---|---|---|
+| 48052845107 | 2134d8b | Android app: `testDebugUnitTest` | BUILD SUCCESSFUL in 1m 12s. Gradle fails this task if any test fails, so every suite in the table above passed. Per-test counts are in the `android-test-reports` artifact, which could not be downloaded here because the artifact host is blocked by this environment's proxy. |
+| 48052845107 | 2134d8b | Android app: `lintDebug` | BUILD SUCCESSFUL in 29s |
+| 48052845107 | 2134d8b | Android app: `assembleDebug` | BUILD SUCCESSFUL in 17s. Artifact `ai-voice-bridge-debug-apk` is 946,568 bytes, debug-signed, and not for distribution (see B6). |
+| 48052845107 | 2134d8b | Browser conversation tests (e2e) | success |
+| 48052845107 | 2134d8b | Unit + endpoint tests | success |
+
+The compiler reported two warnings in this run:
+- `BackendClient.kt:108`: unnecessary `!!`
+- `ConversationEngine.kt:48`: `java.lang.Object` used as a lock
+
+Both are fixed in the next commit (`ReentrantLock` + `Condition`). The CI result for that commit is recorded below.
+
+**Local build: not completed.** Maven Central returned HTTP 429 (Too Many Requests) through this environment's proxy on every attempt (11 attempts in total). The CI runner is the only place the app has been compiled.
+
+**Not done:** instrumented tests, emulator runs, and any physical-device test. Headset/speaker routing is **unverified on hardware** (B3).
 
 ## 5. Not tested (honest gaps)
 - Any real Gemini/OpenAI call (B1). Real transcription accuracy for Arabic/Filipino, mixed-language speech, long sentences and background noise: **unverified**.

@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 enum class MicMode { PHONE_MIC, ALTERNATE }
 enum class VoiceMode { DEVICE, SERVER }
@@ -45,7 +48,8 @@ class ConversationEngine private constructor(private val context: Context) {
     private val player = RoutedPlayer(router)
     private val tts by lazy { DeviceTts(context) }
     private val main = Handler(Looper.getMainLooper())
-    private val lock = Object()
+    private val lock = ReentrantLock()
+    private val wake = lock.newCondition()
     @Volatile private var listener: EngineListener? = null
     @Volatile private var client: BackendClient? = null
     @Volatile private var paused = false
@@ -57,6 +61,7 @@ class ConversationEngine private constructor(private val context: Context) {
     init { machine.onChange { t -> post { listener?.onState(t.to) } } }
 
     fun setListener(l: EngineListener?) { listener = l }
+    private fun wakeWorker() = lock.withLock { wake.signalAll() }
     val inputLevel: Double get() = recorder.level
 
     private fun post(block: () -> Unit) = main.post(block)
@@ -81,12 +86,12 @@ class ConversationEngine private constructor(private val context: Context) {
     fun stop() {
         machine.send(Event.STOP)
         cancelInFlight()
-        synchronized(lock) { lock.notifyAll() }
+        wakeWorker()
     }
 
     fun finishTurn() = recorder.finishNow()
     fun skipSpeaking() { if (machine.state == State.SPEAKING) { skipRequested = true; player.cancel() } }
-    fun resume() { if (machine.state == State.ERROR) { machine.send(Event.RETRY); synchronized(lock) { lock.notifyAll() } } }
+    fun resume() { if (machine.state == State.ERROR) { machine.send(Event.RETRY); wakeWorker() } }
 
     /** App backgrounded / audio focus lost / input device lost: abandon current step, wait for recovery. */
     fun interrupt(reason: String, pause: Boolean) {
@@ -95,10 +100,10 @@ class ConversationEngine private constructor(private val context: Context) {
         cancelInFlight()
         machine.send(Event.INTERRUPT)
         hint(reason)
-        synchronized(lock) { lock.notifyAll() }
+        wakeWorker()
     }
 
-    fun resumeAfterPause() { paused = false; synchronized(lock) { lock.notifyAll() } }
+    fun resumeAfterPause() { paused = false; wakeWorker() }
 
     private fun onDevicesChanged() {
         post { listener?.onHint("Audio devices changed: headset ${if (router.headsetAvailable()) "connected" else "not connected"}.") }
@@ -115,13 +120,13 @@ class ConversationEngine private constructor(private val context: Context) {
             while (true) {
                 when (machine.state) {
                     State.LISTENING -> expectMe = doTurn(config, expectMe)
-                    State.RECOVERY -> synchronized(lock) {
-                        if (paused) lock.wait(1000)
-                        else { lock.wait(300); if (machine.state == State.RECOVERY && !paused) machine.send(Event.RECOVERED) }
+                    State.RECOVERY -> lock.withLock {
+                        if (paused) wake.await(1000, TimeUnit.MILLISECONDS)
+                        else { wake.await(300, TimeUnit.MILLISECONDS); if (machine.state == State.RECOVERY && !paused) machine.send(Event.RECOVERED) }
                     }
-                    State.ERROR -> synchronized(lock) {
+                    State.ERROR -> lock.withLock {
                         val now = System.currentTimeMillis()
-                        if (autoRecoverAt in 1..now) { autoRecoverAt = 0; machine.send(Event.RETRY) } else lock.wait(250)
+                        if (autoRecoverAt in 1..now) { autoRecoverAt = 0; machine.send(Event.RETRY) } else wake.await(250, TimeUnit.MILLISECONDS)
                     }
                     else -> break // IDLE / CANCELLED: session over
                 }
