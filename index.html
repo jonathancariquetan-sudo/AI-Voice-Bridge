@@ -6,37 +6,40 @@
   <meta name="theme-color" content="#081321">
   <meta name="description" content="AI Voice Bridge two-way speech translator">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
   <title>AI Voice Bridge</title>
 </head>
-<body>
+<body data-state="IDLE">
 <main class="app">
+  <div id="updateBanner" class="banner" hidden>A new version is ready. <button id="reload" class="link">Reload</button></div>
   <header>
     <div class="logo">VB</div>
     <div class="brand"><small>LIVE INTERPRETER</small><h1>AI Voice Bridge</h1></div>
-    <span id="status" class="pill">● Ready</span>
+    <span id="status" class="pill" role="status" aria-live="polite">● Ready</span>
   </header>
 
-  <section class="languages">
-    <div><label for="source">Other person speaks</label>
-      <select id="source">
-        <option value="ar-SA">Arabic (Saudi Arabia)</option>
-        <option value="ar">Arabic</option>
+  <section class="languages" aria-label="Conversation languages">
+    <div><label for="target">You speak</label>
+      <select id="target">
+        <option value="en-US">English</option>
+        <option value="ar-SA">Arabic</option>
+        <option value="fil-PH">Filipino</option>
         <option value="hi-IN">Hindi</option>
         <option value="ur-PK">Urdu</option>
-        <option value="fil-PH">Filipino</option>
         <option value="zh-CN">Chinese</option>
         <option value="fr-FR">French</option>
       </select>
     </div>
-    <b>↔</b>
-    <div><label for="target">You speak / hear</label>
-      <select id="target">
-        <option value="en-US">English (US)</option>
+    <b aria-hidden="true">↔</b>
+    <div><label for="source">Other person speaks</label>
+      <select id="source">
+        <option value="ar-SA">Arabic</option>
         <option value="fil-PH">Filipino</option>
+        <option value="en-US">English</option>
         <option value="hi-IN">Hindi</option>
         <option value="ur-PK">Urdu</option>
-        <option value="ar-SA">Arabic</option>
         <option value="zh-CN">Chinese</option>
         <option value="fr-FR">French</option>
       </select>
@@ -45,46 +48,75 @@
 
   <section class="panel">
     <div class="panelhead">
-      <div><small>CONVERSATION SESSION</small><h2>Two-way interpretation</h2></div>
+      <div><small>CONVERSATION</small><h2>Two-way interpretation</h2></div>
       <span id="micstatus" class="pill">MIC OFF</span>
     </div>
 
-    <label for="direction">Who is speaking now?</label>
-    <select id="direction">
-      <option value="incoming">Other person → You</option>
-      <option value="reply">You → Other person</option>
-    </select>
-
-    <label><input id="continuous" type="checkbox"> Automatically alternate speakers after successful playback</label>
-    <p>Continuous mode restarts the microphone after each translated turn. End session stops recording and disables continuous mode.</p>
-
-    <label for="accessCode">Private app access code</label>
-    <input id="accessCode" type="password" autocomplete="off" placeholder="Enter the code configured in Netlify">
+    <label class="toggle"><input id="continuous" type="checkbox" checked> Hands-free: keep listening after each translation</label>
+    <label class="toggle"><input id="autoDetect" type="checkbox" checked> Detect who is speaking from the language</label>
+    <div id="directionRow" hidden>
+      <label for="direction">Who speaks next?</label>
+      <select id="direction">
+        <option value="incoming">Other person → You</option>
+        <option value="reply">You → Other person</option>
+      </select>
+    </div>
 
     <div class="orb">
-      <button id="start" class="mic"><span>🎙</span><strong>RECORD TURN</strong></button>
+      <button id="start" class="mic"><span>🎙</span><strong>START CONVERSATION</strong></button>
     </div>
-    <p id="hint">Choose who is speaking, then tap Record Turn. Recording is limited to 20 seconds.</p>
+    <div class="meter" aria-hidden="true"><div id="level"></div></div>
+    <ol class="stages" aria-hidden="true">
+      <li data-stage="LISTENING">Listening</li><li data-stage="TRANSLATING">Translating</li><li data-stage="SPEAKING">Speaking</li>
+    </ol>
+    <p id="hint" aria-live="polite">Tap Start, then speak. Each turn ends automatically when the speaker pauses.</p>
     <div class="buttons">
-      <button id="test" disabled>Finish & translate</button>
-      <button id="stop" class="stop" disabled>End session</button>
+      <button id="test" disabled>Finish turn</button>
+      <button id="skip" disabled>Skip speaking</button>
+      <button id="stop" class="stop" disabled>End</button>
     </div>
-    <p class="privacy">Audio is sent to the AI backend only after you finish a recording. It is processed for transcription and translation; this prototype does not keep a conversation history on a server.</p>
-  </section>
-
-  <section class="routes">
-    <article><div>🎧 <small>YOUR LISTENING</small></div><h3>Headset</h3><p>Translated speech to your ears</p><small>Use Android audio output selection</small></article>
-    <article><div>🔊 <small>YOUR RESPONSE</small></div><h3>Phone speaker</h3><p>Translated reply for the other person</p><small>Browser output routing may need manual switching</small></article>
+    <div id="errorPanel" class="warning" hidden role="alert">
+      <p id="errorText">Something went wrong.</p>
+      <button id="resume">Resume conversation</button>
+    </div>
   </section>
 
   <section class="panel transcript">
-    <div class="panelhead"><div><small>LIVE TRANSCRIPT</small><h2>Conversation</h2></div><button id="clear" class="link">Clear</button></div>
-    <div class="line"><b>ORIGINAL</b><div><small>Recognized speech</small><p id="original" class="muted">Waiting for speech…</p></div></div>
-    <div class="line"><b>TRANSLATED</b><div><small>AI translation</small><p id="translated" class="muted">Translation will appear here.</p></div><button id="play" disabled>▶</button></div>
-    <div id="warning" class="warning">AI translation requires a deployed Netlify backend and valid server-side API credentials.</div>
+    <div class="panelhead"><div><small>LATEST TURN</small><h2>Conversation</h2></div><button id="play" disabled title="Replay last translation">▶ Replay</button></div>
+    <div class="line"><b>HEARD</b><p id="original" class="muted" dir="auto">Waiting for speech…</p></div>
+    <div class="line"><b>SAID</b><p id="translated" class="muted" dir="auto">Translation will appear here.</p></div>
+    <details>
+      <summary>History (this device only) <button id="clear" class="link">Clear</button></summary>
+      <ol id="history" class="history"></ol>
+    </details>
   </section>
-  <footer>AI VOICE BRIDGE · AI TURN TRANSLATION PREVIEW</footer>
+
+  <details id="settings" class="panel settings">
+    <summary>Settings &amp; connection <span id="connection" class="pill small">Checking…</span></summary>
+    <label for="accessCode">Private app access code</label>
+    <input id="accessCode" type="password" autocomplete="off" placeholder="Code configured on the server">
+    <label class="toggle"><input id="rememberCode" type="checkbox"> Remember the code on this device</label>
+    <label for="voice">Translated voice</label>
+    <select id="voice">
+      <option value="server">Server setting (AI voice if configured)</option>
+      <option value="device">This device's voice (free, uses Android text-to-speech)</option>
+    </select>
+    <label for="pause">End a turn after a pause of</label>
+    <select id="pause">
+      <option value="800">0.8 s (fast)</option>
+      <option value="1200" selected>1.2 s (normal)</option>
+      <option value="2000">2 s (slow speakers)</option>
+    </select>
+    <div id="outputRow" hidden>
+      <label for="output">Audio output</label>
+      <select id="output"><option value="">System default</option></select>
+    </div>
+    <label class="toggle"><input id="keepHistory" type="checkbox"> Keep conversation history on this device</label>
+    <p class="privacy">Audio is sent to the server only after a turn ends, for transcription and translation by the configured AI provider. Nothing is stored on the server. History stays in this browser unless you turn it off or clear it. Headset vs. phone-speaker routing per speaker requires the Android app; in the browser, output follows Android's current audio route.</p>
+  </details>
+  <footer>AI VOICE BRIDGE · PWA · works offline for the interface only — translation needs a connection</footer>
 </main>
+<script src="conversation-machine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

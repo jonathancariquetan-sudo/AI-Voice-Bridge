@@ -11,7 +11,7 @@ test('PWA build emits manifest and valid PNG dimensions', () => {
     const config = readFileSync('netlify.toml','utf8');
     const command = config.match(/^\s*command\s*=\s*"([^"]+)"/m)?.[1];
     assert.ok(command);
-    for (const file of ['index.html','app.js','styles.css','manifest.webmanifest','service-worker.js','icon.svg','generate-icons.cjs']) copyFileSync(file,join(dir,file));
+    for (const file of ['index.html','app.js','conversation-machine.js','styles.css','manifest.webmanifest','service-worker.js','icon.svg','generate-icons.cjs']) copyFileSync(file,join(dir,file));
     execFileSync('sh',['-c',command],{cwd:dir});
     const pub=join(dir,'public');
     const manifest=JSON.parse(readFileSync(join(pub,'manifest.webmanifest'),'utf8'));
@@ -28,6 +28,6 @@ test('PWA build emits manifest and valid PNG dimensions', () => {
       assert.equal(png.readUInt32BE(16),n);
       assert.equal(png.readUInt32BE(20),n);
     }
-    for(const file of ['index.html','app.js','styles.css','service-worker.js','icon.svg']) assert.ok(existsSync(join(pub,file)));
+    for(const file of ['index.html','app.js','conversation-machine.js','styles.css','service-worker.js','icon.svg']) assert.ok(existsSync(join(pub,file)));
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });

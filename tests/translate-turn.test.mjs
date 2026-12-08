@@ -245,7 +245,7 @@ test('synthesize-speech: device mode, validation and OpenAI provider', async () 
 });
 
 test('health reports selected providers without secrets or provider calls', () => withEnv(GEMINI_ONLY, standardMock(), async calls => {
-  const r = await health(request(undefined, {}, 'GET', 'health'));
+  const r = await health(request({}, {}, 'POST', 'health'));
   assert.equal(r.status, 200);
   const text = await r.text();
   for (const secret of SECRET_VALUES) assert.ok(!text.includes(secret));
@@ -254,7 +254,8 @@ test('health reports selected providers without secrets or provider calls', () =
   assert.equal(b.speechProvider, 'gemini');
   assert.ok(b.languages.includes('fil-PH'));
   assert.equal(calls.length, 0);
-  assert.equal((await health(request(undefined, { 'x-app-access-code': 'x' }, 'GET', 'health'))).status, 401);
+  assert.equal((await health(request({}, { 'x-app-access-code': 'x' }, 'POST', 'health'))).status, 401);
+  assert.equal((await health(request(undefined, {}, 'GET', 'health'))).status, 405);
 }));
 
 test('config defaults never silently select a paid speech provider', () => {

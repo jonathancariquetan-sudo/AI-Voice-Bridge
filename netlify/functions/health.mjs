@@ -7,7 +7,8 @@ import { LANGUAGES } from "../lib/languages.mjs";
  * Makes no AI provider calls and incurs no usage charges.
  */
 export default async (request) => {
-  const { config, response } = guard(request, { method: "GET" });
+  // POST: browsers omit the Origin header on same-origin GET requests.
+  const { config, response } = guard(request);
   if (response) return response;
   return json(200, {
     ok: true,

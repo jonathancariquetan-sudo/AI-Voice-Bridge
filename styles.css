@@ -3,3 +3,43 @@
 #direction,#accessCode{display:block;width:100%;padding:12px;border-radius:9px;border:1px solid #31506a;background:#142b42;color:#f2f7fb;font-size:13px;margin-bottom:8px}
 #accessCode::placeholder{color:#7890a5}
 #direction:focus,#accessCode:focus{outline:2px solid #42cddd;outline-offset:1px}
+/* v2: conversation states, settings, history */
+.panel,.settings{margin-bottom:13px}
+.toggle{display:flex!important;align-items:center;gap:9px;font-size:12px!important;letter-spacing:0!important;color:#c7d6e2!important;margin:10px 0!important}
+.toggle input{width:20px;height:20px;accent-color:#45d7e7}
+#directionRow label{display:block;margin:10px 0 6px;font-size:10px;letter-spacing:1px;color:#86a7bd}
+.settings select,#voice,#pause,#output{display:block;width:100%;padding:12px;border-radius:9px;border:1px solid #31506a;background:#142b42;color:#f2f7fb;font-size:13px;margin-bottom:8px}
+.settings>label{display:block;margin:13px 0 6px;font-size:10px;letter-spacing:1px;color:#86a7bd}
+.settings summary,.transcript summary{cursor:pointer;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.pill.small{padding:4px 8px;font-size:9px;font-weight:400}
+#connection[data-ok="true"]{border-color:#2f7d5f;color:#8be2b9}
+#connection[data-ok="false"]{border-color:#7d4a2f;color:#f0b48a}
+.mic{width:132px;height:132px;cursor:pointer}
+.mic strong{font-size:10px;max-width:96px;text-align:center}
+.buttons{grid-template-columns:1fr 1fr 1fr}
+.meter{height:4px;background:#13283c;border-radius:4px;overflow:hidden;margin:-18px 30px 14px}
+.meter div{height:100%;width:0;background:#45d7e7;transition:width .05s}
+.stages{display:flex;justify-content:center;gap:6px;padding:0;margin:0 0 12px;list-style:none}
+.stages li{font-size:10px;letter-spacing:1px;padding:5px 9px;border-radius:20px;border:1px solid #29445c;color:#6f8aa0}
+body[data-state="LISTENING"] .stages li[data-stage="LISTENING"],
+body[data-state="PROCESSING"] .stages li[data-stage="TRANSLATING"],
+body[data-state="TRANSLATING"] .stages li[data-stage="TRANSLATING"],
+body[data-state="SPEAKING"] .stages li[data-stage="SPEAKING"]{border-color:#45d7e7;color:#06131f;background:#45d7e7;font-weight:700}
+#status[data-state="LISTENING"]{border-color:#49dfad;color:#8be2b9}
+#status[data-state="SPEAKING"]{border-color:#45d7e7;color:#9be9f1}
+#status[data-state="ERROR"]{border-color:#b0554f;color:#ffb2a8}
+#status[data-state="RECOVERY"]{border-color:#b08d4f;color:#ffd9a0}
+.line{grid-template-columns:52px 1fr}
+.line p{font-size:15px}
+#errorPanel p{margin:0 0 8px;font-size:12px}
+#errorPanel button,#play{padding:9px 12px;border-radius:9px;border:1px solid #35536c;background:#152d44;color:#fff;font-weight:700}
+#play:disabled{opacity:.4}
+.history{list-style:none;padding:0;margin:8px 0 0;max-height:50vh;overflow:auto}
+.history .turn{border-top:1px solid #23394d;padding:9px 0}
+.history .turn small{font-size:9px}
+.history p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+.history .translated{color:#9be9f1}
+.banner{background:#173b2f;border:1px solid #2f7d5f;border-radius:10px;padding:10px;margin-bottom:12px;font-size:12px;text-align:center}
+.link{background:none;border:0;color:#4bdce8;font-weight:bold;cursor:pointer}
+[hidden]{display:none!important}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #42cddd;outline-offset:2px}

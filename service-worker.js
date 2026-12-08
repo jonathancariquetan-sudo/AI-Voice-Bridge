@@ -1,9 +1,10 @@
-const CACHE_NAME = "voice-bridge-v04";
+const CACHE_NAME = "voice-bridge-v05";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./conversation-machine.js",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",

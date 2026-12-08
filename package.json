@@ -1,0 +1,14 @@
+{
+  "name": "ai-voice-bridge",
+  "private": true,
+  "description": "Real-time bidirectional voice interpreter (PWA + Netlify Functions + Android app)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/conversation.e2e.mjs",
+    "build": "mkdir -p public && cp index.html app.js conversation-machine.js styles.css manifest.webmanifest service-worker.js icon.svg public/ && node generate-icons.cjs"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
